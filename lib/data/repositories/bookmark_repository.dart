@@ -32,6 +32,43 @@ class BookmarkRepository {
     );
   }
 
+  /// Change only the archive flag, preserving notes, saved state and draft cards.
+  /// Returns the changed rows' previous flags for one-step undo.
+  Future<Map<int, bool>> archiveMany(Iterable<int> ids, bool archived) =>
+      _db.transaction(() async {
+        final keys = ids.toSet().toList();
+        final previous = <int, bool>{};
+        // Keep within SQLite's parameter limit even for a large Select all.
+        for (var start = 0; start < keys.length; start += 500) {
+          final chunk = keys.skip(start).take(500).toList();
+          final rows =
+              await (_db.select(_db.bookmarksTable)..where(
+                (t) => t.id.isIn(chunk) & t.archived.equals(!archived),
+              )).get();
+          for (final row in rows) {
+            previous[row.id] = row.archived;
+          }
+          if (rows.isNotEmpty) {
+            await (_db.update(_db.bookmarksTable)..where(
+              (t) => t.id.isIn(rows.map((b) => b.id)),
+            )).write(BookmarksTableCompanion(archived: Value(archived)));
+          }
+        }
+        return previous;
+      });
+
+  Future<void> restoreArchiveStates(Map<int, bool> states) =>
+      _db.transaction(() async {
+        for (final archived in [false, true]) {
+          await archiveMany(
+            states.entries
+                .where((entry) => entry.value == archived)
+                .map((entry) => entry.key),
+            archived,
+          );
+        }
+      });
+
   /// Toggle the reader's saved state without discarding notes or roundup cards.
   Future<({int id, bool isSaved})> toggleHnBookmark(Bookmark bookmark) =>
       _db.transaction(() async {

@@ -5,9 +5,11 @@ An Android Hacker News reader and personal reading library that turns saved link
 ## The workflow
 
 1. **Read:** browse HN, search, open discussions, and save directly from a story or comment. Tap a saved article’s bookmark again, or choose **Remove saved comment** in a comment’s long-press menu, to unsave. Removed items stay in Archived with their notes, and Undo restores them. Share links or selected text from another Android app into Glean. Capture saves locally first; titles and other metadata load afterward.
-2. **Saved:** search the library, add a private thought, archive with undo, and include items in this week's draft. Notes autosave when text changes; cursor movement and selection do not trigger saves. Prose fields request sentence capitalization from your keyboard. A checked **Added this week** button tracks membership in the current draft. Saving a known HN item or canonical URL reuses the existing bookmark.
+2. **Saved:** search the library, add a private thought, long-press to select multiple items and archive with undo, and include items in this week's draft. Notes autosave when text changes; cursor movement and selection do not trigger saves. Prose fields request sentence capitalization from your keyboard. A checked **Added this week** button tracks membership in the current draft. Saving a known HN item or canonical URL reuses the existing bookmark.
 3. **This week:** add saved items or select multiple gallery photos, drag cards into any order, and tap a card to edit its public text, quote, attribution, or source link. Articles, quotes, photos, videos, and web links can be interleaved. Each photo is its own card with an optional caption and explanation; use the drag handle or Move up / Move down. There are no mandatory content sections.
 4. Edit the issue title and optional opening, read the rendered preview, and publish. Glean generates Markdown; no Markdown editor is required. Private notes only become public when you explicitly copy them into a card.
+
+In Saved, long-press any card (or tap **Select items**) to enter selection mode. Tap more cards, use **Select all** for the current search/filter, then **Archive selected**. Archived items can be selected and restored together. Back or the close button exits selection. Archiving preserves notes and any cards already in an issue.
 
 After a successful upload, the included saves automatically move to **Archived**. Your notes and editable roundup cards are kept. Use the **Published** filter to find previously published saves, labeled with their issue week; swipe an archived item to restore it to Saved. Failed uploads leave saves in place. On upgrade, items already marked published move to Archived once.
 
@@ -16,6 +18,8 @@ Drafts persist on the phone. Issue history keeps older drafts and published issu
 ## Photos, video, and links
 
 Gallery photos are copied into the local draft, so moving or deleting the original does not break the issue. Glean rotates them upright, resizes the longest edge to at most 2400 pixels, converts to JPEG, and removes source metadata (including EXIF/GPS). Animated images use their first frame. The preview shows local photos before you connect GitHub. Photos are included in library backups.
+
+Published article headings include a small linked Hacker News icon beside the article link. Saved-comment attribution stays inside the quote and links directly to that comment; there is no duplicate discussion link beneath it. The in-app preview uses an inline **HN** link in the same position.
 
 Publishing uploads each photo to `assets/<content-hash>.jpg` inside your selected publishing folder before writing the Markdown. For `_roundup`, that means `_roundup/assets/` in GitHub and `/roundup/assets/` on the website. Retries reuse identical uploads and never overwrite a different image. Removing a photo from an issue removes its reference; already-published image files remain in GitHub so older revisions keep working.
 
@@ -72,7 +76,7 @@ The prose editor includes a narrowly scoped Android touch workaround for [Flutte
 
 The repository's existing release build configuration uses the local debug signing key. Keep the same signing key when updating an installed build; use a dedicated release keystore for wider distribution.
 
-Tests cover v1/v2/v3 database migrations, Android touch selection with a stuck Shift modifier, sentence-capitalization input configuration, quote contrast, reactive draft membership, automatic publication archiving, photo import/recovery, image normalization, media publishing and upload retries, AI sharing/save formats, persistent mixed ordering, private/public text boundaries, autosave, URL deduplication, backup validation, comment hierarchy and sampling, OAuth polling, safe GitHub updates, and phone layouts. Optional test artifacts:
+Tests cover bulk selection/filtered select-all/archive/restore/undo, large-library archive transactions, article icon and quote-attribution output, v1/v2/v3 database migrations, Android touch selection with a stuck Shift modifier, sentence-capitalization input configuration, quote contrast, reactive draft membership, automatic publication archiving, photo import/recovery, image normalization, media publishing and upload retries, AI sharing/save formats, persistent mixed ordering, private/public text boundaries, autosave, URL deduplication, backup validation, comment hierarchy and sampling, OAuth polling, safe GitHub updates, and phone layouts. Optional test artifacts:
 
 ```sh
 GLEAN_SITE_FIXTURE=/tmp/roundup-fixture.md flutter test test/roundup_repository_test.dart

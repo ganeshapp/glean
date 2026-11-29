@@ -349,6 +349,10 @@ void main() {
         of: find.text('New candidate'),
         matching: find.byType(Card),
       );
+      await t.ensureVisible(
+        find.descendant(of: row, matching: find.text('This week')),
+      );
+      await settle(t);
       await t.tap(find.descendant(of: row, matching: find.text('This week')));
       await settle(t);
       expect(
@@ -368,7 +372,9 @@ void main() {
       );
       await settle(t);
       expect(find.text('New candidate'), findsNothing);
-      await t.tap(find.text('Published'));
+      await t.ensureVisible(find.widgetWithText(ChoiceChip, 'Published'));
+      await settle(t);
+      await t.tap(find.widgetWithText(ChoiceChip, 'Published'));
       await settle(t);
       expect(find.text('New candidate'), findsOneWidget);
       await capture(t, 'published-library');
@@ -437,6 +443,137 @@ void main() {
       await t.runAsync(() => db.close());
     },
   );
+  testWidgets(
+    'long press selects saves, bulk archive preserves cards and Undo restores',
+    (t) async {
+      phone(t);
+      await t.pumpWidget(host(const BookmarksScreen()));
+      await settle(t);
+      await t.longPress(find.text('Small tools, lasting ideas'));
+      await settle(t);
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(find.text('Added this week'), findsNothing);
+      await t.tap(find.text('A useful tool makes the next action obvious.'));
+      await settle(t);
+      expect(find.text('2 selected'), findsOneWidget);
+      await capture(t, 'bulk-selection');
+      await t.tap(find.byTooltip('Archive selected'));
+      await settle(t);
+      expect(find.text('Archived 2 items'), findsOneWidget);
+      expect(find.text('Small tools, lasting ideas'), findsNothing);
+      final all = (await t.runAsync(() => BookmarkRepository(db).getAll()))!;
+      expect(all.every((b) => b.archived), isTrue);
+      expect(
+        all.firstWhere((b) => b.id == bookmarkId).summary,
+        'A private working note',
+      );
+      expect(
+        (await t.runAsync(() => RoundupRepository(db).cards(issue.id)))!.length,
+        2,
+      );
+      await t.tap(find.text('Undo'));
+      await settle(t);
+      expect(find.text('Small tools, lasting ideas'), findsOneWidget);
+      expect(
+        (await t.runAsync(
+          () => BookmarkRepository(db).getAll(),
+        ))!.every((b) => !b.archived),
+        isTrue,
+      );
+      await t.tap(find.byTooltip('Select items'));
+      await settle(t);
+      await t.tap(find.byTooltip('Select all'));
+      await settle(t);
+      expect(find.text('2 selected'), findsOneWidget);
+      await t.tap(find.byTooltip('Deselect all'));
+      await settle(t);
+      expect(find.text('0 selected'), findsOneWidget);
+      expect(
+        t
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == 'Archive selected',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await t.tap(find.byTooltip('Cancel selection'));
+      await settle(t);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(milliseconds: 10));
+      await t.runAsync(() => db.close());
+    },
+  );
+
+  testWidgets(
+    'Select all respects search and filter, and archived items restore in bulk',
+    (t) async {
+      phone(t);
+      final saved = BookmarkRepository(db);
+      await t.runAsync(() async {
+        for (final title in ['Candidate A', 'Candidate B', 'Unrelated']) {
+          await saved.addBookmark(
+            Bookmark(
+              type: BookmarkType.website,
+              title: title,
+              contentUrl: 'https://example.com/${title.replaceAll(' ', '-')}',
+            ),
+          );
+        }
+      });
+      await t.pumpWidget(host(const BookmarksScreen()));
+      await settle(t);
+      await t.enterText(find.byType(TextField), 'Candidate');
+      await settle(t);
+      await t.longPress(find.text('Candidate A'));
+      await t.tap(find.byTooltip('Select all'));
+      await settle(t);
+      expect(find.text('2 selected'), findsOneWidget);
+      await t.tap(find.byTooltip('Archive selected'));
+      await settle(t);
+      final all = (await t.runAsync(() => saved.getAll()))!;
+      expect(all.where((b) => b.archived).map((b) => b.title).toSet(), {
+        'Candidate A',
+        'Candidate B',
+      });
+      await t.ensureVisible(find.text('Archived'));
+      await t.tap(find.text('Archived'));
+      await settle(t);
+      await t.longPress(find.text('Candidate A'));
+      await t.tap(find.byTooltip('Select all'));
+      await settle(t);
+      await t.tap(find.byTooltip('Restore selected'));
+      await settle(t);
+      expect(find.text('Restored 2 items'), findsOneWidget);
+      expect(
+        (await t.runAsync(() => saved.getAll()))!.every((b) => !b.archived),
+        isTrue,
+      );
+      await t.ensureVisible(find.widgetWithText(ChoiceChip, 'Saved'));
+      await settle(t);
+      await t.tap(find.widgetWithText(ChoiceChip, 'Saved'));
+      await settle(t);
+      await t.longPress(find.text('Candidate A'));
+      await t.enterText(find.byType(TextField), 'Unrelated');
+      await settle(t);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('Unrelated'), findsNWidgets(2));
+      await t.longPress(find.text('Unrelated').last);
+      await settle(t);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(milliseconds: 10));
+      await t.runAsync(() => db.close());
+    },
+  );
+
   testWidgets(
     'reader preview renders quotes with readable dark-theme text and links',
     (t) async {

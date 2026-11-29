@@ -23,6 +23,43 @@ void main() {
   });
   tearDown(() => db.close());
   test(
+    'bulk archive handles large selections and undo preserves existing archive flags and notes',
+    () async {
+      await db.batch(
+        (batch) => batch.insertAll(db.bookmarksTable, [
+          for (var i = 0; i < 1005; i++)
+            BookmarksTableCompanion.insert(type: 'website'),
+        ]),
+      );
+      final all = await saved.getAll();
+      final alreadyArchived = all.first.id;
+      final edited = all.last.id;
+      await saved.archive(alreadyArchived, true);
+      final issue = await issues.ensureWeek(DateTime(2026, 11, 29));
+      await issues.include(issue.id, (await saved.get(edited))!);
+      final beforeCards = await issues.cards(issue.id);
+      final previous = await saved.archiveMany([
+        ...all.map((b) => b.id),
+        edited,
+        99999,
+      ], true);
+      expect(previous.length, 1004);
+      expect(previous.containsKey(alreadyArchived), isFalse);
+      expect((await saved.getAll()).every((b) => b.archived), isTrue);
+      await saved.updateSummary(edited, 'Note changed after archiving');
+      await saved.restoreArchiveStates(previous);
+      expect((await saved.getAll()).where((b) => b.archived).map((b) => b.id), [
+        alreadyArchived,
+      ]);
+      expect(
+        (await saved.get(edited))!.summary,
+        'Note changed after archiving',
+      );
+      expect(await issues.cards(issue.id), beforeCards);
+      expect(await saved.archiveMany([], true), isEmpty);
+    },
+  );
+  test(
     'mixed order, private notes, and snapshots survive library edits',
     () async {
       final issue = await issues.ensureWeek(DateTime(2026, 11, 14));
