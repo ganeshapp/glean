@@ -2039,6 +2039,20 @@ class $RoundupCardsTable extends RoundupCards
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _videoPortraitMeta = const VerificationMeta(
+    'videoPortrait',
+  );
+  @override
+  late final GeneratedColumn<bool> videoPortrait = GeneratedColumn<bool>(
+    'video_portrait',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("video_portrait" IN (0, 1))',
+    ),
+  );
   static const VerificationMeta _photoIdMeta = const VerificationMeta(
     'photoId',
   );
@@ -2066,6 +2080,7 @@ class $RoundupCardsTable extends RoundupCards
     excerpt,
     author,
     blurb,
+    videoPortrait,
     photoId,
   ];
   @override
@@ -2152,6 +2167,15 @@ class $RoundupCardsTable extends RoundupCards
         blurb.isAcceptableOrUnknown(data['blurb']!, _blurbMeta),
       );
     }
+    if (data.containsKey('video_portrait')) {
+      context.handle(
+        _videoPortraitMeta,
+        videoPortrait.isAcceptableOrUnknown(
+          data['video_portrait']!,
+          _videoPortraitMeta,
+        ),
+      );
+    }
     if (data.containsKey('photo_id')) {
       context.handle(
         _photoIdMeta,
@@ -2221,6 +2245,10 @@ class $RoundupCardsTable extends RoundupCards
             DriftSqlType.string,
             data['${effectivePrefix}blurb'],
           )!,
+      videoPortrait: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}video_portrait'],
+      ),
       photoId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}photo_id'],
@@ -2246,6 +2274,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
   final String excerpt;
   final String author;
   final String blurb;
+  final bool? videoPortrait;
   final String? photoId;
   const RoundupCard({
     required this.id,
@@ -2259,6 +2288,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
     required this.excerpt,
     required this.author,
     required this.blurb,
+    this.videoPortrait,
     this.photoId,
   });
   @override
@@ -2277,6 +2307,9 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
     map['excerpt'] = Variable<String>(excerpt);
     map['author'] = Variable<String>(author);
     map['blurb'] = Variable<String>(blurb);
+    if (!nullToAbsent || videoPortrait != null) {
+      map['video_portrait'] = Variable<bool>(videoPortrait);
+    }
     if (!nullToAbsent || photoId != null) {
       map['photo_id'] = Variable<String>(photoId);
     }
@@ -2299,6 +2332,10 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
       excerpt: Value(excerpt),
       author: Value(author),
       blurb: Value(blurb),
+      videoPortrait:
+          videoPortrait == null && nullToAbsent
+              ? const Value.absent()
+              : Value(videoPortrait),
       photoId:
           photoId == null && nullToAbsent
               ? const Value.absent()
@@ -2323,6 +2360,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
       excerpt: serializer.fromJson<String>(json['excerpt']),
       author: serializer.fromJson<String>(json['author']),
       blurb: serializer.fromJson<String>(json['blurb']),
+      videoPortrait: serializer.fromJson<bool?>(json['videoPortrait']),
       photoId: serializer.fromJson<String?>(json['photoId']),
     );
   }
@@ -2341,6 +2379,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
       'excerpt': serializer.toJson<String>(excerpt),
       'author': serializer.toJson<String>(author),
       'blurb': serializer.toJson<String>(blurb),
+      'videoPortrait': serializer.toJson<bool?>(videoPortrait),
       'photoId': serializer.toJson<String?>(photoId),
     };
   }
@@ -2357,6 +2396,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
     String? excerpt,
     String? author,
     String? blurb,
+    Value<bool?> videoPortrait = const Value.absent(),
     Value<String?> photoId = const Value.absent(),
   }) => RoundupCard(
     id: id ?? this.id,
@@ -2370,6 +2410,8 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
     excerpt: excerpt ?? this.excerpt,
     author: author ?? this.author,
     blurb: blurb ?? this.blurb,
+    videoPortrait:
+        videoPortrait.present ? videoPortrait.value : this.videoPortrait,
     photoId: photoId.present ? photoId.value : this.photoId,
   );
   RoundupCard copyWithCompanion(RoundupCardsCompanion data) {
@@ -2389,6 +2431,10 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
       excerpt: data.excerpt.present ? data.excerpt.value : this.excerpt,
       author: data.author.present ? data.author.value : this.author,
       blurb: data.blurb.present ? data.blurb.value : this.blurb,
+      videoPortrait:
+          data.videoPortrait.present
+              ? data.videoPortrait.value
+              : this.videoPortrait,
       photoId: data.photoId.present ? data.photoId.value : this.photoId,
     );
   }
@@ -2407,6 +2453,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
           ..write('excerpt: $excerpt, ')
           ..write('author: $author, ')
           ..write('blurb: $blurb, ')
+          ..write('videoPortrait: $videoPortrait, ')
           ..write('photoId: $photoId')
           ..write(')'))
         .toString();
@@ -2425,6 +2472,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
     excerpt,
     author,
     blurb,
+    videoPortrait,
     photoId,
   );
   @override
@@ -2442,6 +2490,7 @@ class RoundupCard extends DataClass implements Insertable<RoundupCard> {
           other.excerpt == this.excerpt &&
           other.author == this.author &&
           other.blurb == this.blurb &&
+          other.videoPortrait == this.videoPortrait &&
           other.photoId == this.photoId);
 }
 
@@ -2457,6 +2506,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
   final Value<String> excerpt;
   final Value<String> author;
   final Value<String> blurb;
+  final Value<bool?> videoPortrait;
   final Value<String?> photoId;
   const RoundupCardsCompanion({
     this.id = const Value.absent(),
@@ -2470,6 +2520,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
     this.excerpt = const Value.absent(),
     this.author = const Value.absent(),
     this.blurb = const Value.absent(),
+    this.videoPortrait = const Value.absent(),
     this.photoId = const Value.absent(),
   });
   RoundupCardsCompanion.insert({
@@ -2484,6 +2535,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
     this.excerpt = const Value.absent(),
     this.author = const Value.absent(),
     this.blurb = const Value.absent(),
+    this.videoPortrait = const Value.absent(),
     this.photoId = const Value.absent(),
   }) : issueId = Value(issueId),
        position = Value(position),
@@ -2500,6 +2552,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
     Expression<String>? excerpt,
     Expression<String>? author,
     Expression<String>? blurb,
+    Expression<bool>? videoPortrait,
     Expression<String>? photoId,
   }) {
     return RawValuesInsertable({
@@ -2514,6 +2567,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
       if (excerpt != null) 'excerpt': excerpt,
       if (author != null) 'author': author,
       if (blurb != null) 'blurb': blurb,
+      if (videoPortrait != null) 'video_portrait': videoPortrait,
       if (photoId != null) 'photo_id': photoId,
     });
   }
@@ -2530,6 +2584,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
     Value<String>? excerpt,
     Value<String>? author,
     Value<String>? blurb,
+    Value<bool?>? videoPortrait,
     Value<String?>? photoId,
   }) {
     return RoundupCardsCompanion(
@@ -2544,6 +2599,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
       excerpt: excerpt ?? this.excerpt,
       author: author ?? this.author,
       blurb: blurb ?? this.blurb,
+      videoPortrait: videoPortrait ?? this.videoPortrait,
       photoId: photoId ?? this.photoId,
     );
   }
@@ -2584,6 +2640,9 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
     if (blurb.present) {
       map['blurb'] = Variable<String>(blurb.value);
     }
+    if (videoPortrait.present) {
+      map['video_portrait'] = Variable<bool>(videoPortrait.value);
+    }
     if (photoId.present) {
       map['photo_id'] = Variable<String>(photoId.value);
     }
@@ -2604,6 +2663,7 @@ class RoundupCardsCompanion extends UpdateCompanion<RoundupCard> {
           ..write('excerpt: $excerpt, ')
           ..write('author: $author, ')
           ..write('blurb: $blurb, ')
+          ..write('videoPortrait: $videoPortrait, ')
           ..write('photoId: $photoId')
           ..write(')'))
         .toString();
@@ -4368,6 +4428,7 @@ typedef $$RoundupCardsTableCreateCompanionBuilder =
       Value<String> excerpt,
       Value<String> author,
       Value<String> blurb,
+      Value<bool?> videoPortrait,
       Value<String?> photoId,
     });
 typedef $$RoundupCardsTableUpdateCompanionBuilder =
@@ -4383,6 +4444,7 @@ typedef $$RoundupCardsTableUpdateCompanionBuilder =
       Value<String> excerpt,
       Value<String> author,
       Value<String> blurb,
+      Value<bool?> videoPortrait,
       Value<String?> photoId,
     });
 
@@ -4485,6 +4547,11 @@ class $$RoundupCardsTableFilterComposer
 
   ColumnFilters<String> get blurb => $composableBuilder(
     column: $table.blurb,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get videoPortrait => $composableBuilder(
+    column: $table.videoPortrait,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4594,6 +4661,11 @@ class $$RoundupCardsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get videoPortrait => $composableBuilder(
+    column: $table.videoPortrait,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoundupIssuesTableOrderingComposer get issueId {
     final $$RoundupIssuesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4684,6 +4756,11 @@ class $$RoundupCardsTableAnnotationComposer
   GeneratedColumn<String> get blurb =>
       $composableBuilder(column: $table.blurb, builder: (column) => column);
 
+  GeneratedColumn<bool> get videoPortrait => $composableBuilder(
+    column: $table.videoPortrait,
+    builder: (column) => column,
+  );
+
   $$RoundupIssuesTableAnnotationComposer get issueId {
     final $$RoundupIssuesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -4771,6 +4848,7 @@ class $$RoundupCardsTableTableManager
                 Value<String> excerpt = const Value.absent(),
                 Value<String> author = const Value.absent(),
                 Value<String> blurb = const Value.absent(),
+                Value<bool?> videoPortrait = const Value.absent(),
                 Value<String?> photoId = const Value.absent(),
               }) => RoundupCardsCompanion(
                 id: id,
@@ -4784,6 +4862,7 @@ class $$RoundupCardsTableTableManager
                 excerpt: excerpt,
                 author: author,
                 blurb: blurb,
+                videoPortrait: videoPortrait,
                 photoId: photoId,
               ),
           createCompanionCallback:
@@ -4799,6 +4878,7 @@ class $$RoundupCardsTableTableManager
                 Value<String> excerpt = const Value.absent(),
                 Value<String> author = const Value.absent(),
                 Value<String> blurb = const Value.absent(),
+                Value<bool?> videoPortrait = const Value.absent(),
                 Value<String?> photoId = const Value.absent(),
               }) => RoundupCardsCompanion.insert(
                 id: id,
@@ -4812,6 +4892,7 @@ class $$RoundupCardsTableTableManager
                 excerpt: excerpt,
                 author: author,
                 blurb: blurb,
+                videoPortrait: videoPortrait,
                 photoId: photoId,
               ),
           withReferenceMapper:

@@ -19,6 +19,7 @@ import 'package:glean/data/api/github_service.dart';
 import 'package:glean/features/bookmarks/bookmark_provider.dart';
 import 'package:glean/features/bookmarks/bookmark_detail_screen.dart';
 import 'package:glean/features/publish/publish_screen.dart';
+import 'package:glean/features/publish/video_settings.dart';
 import 'package:glean/features/publish/publish_provider.dart';
 import 'package:glean/features/publish/roundup_provider.dart';
 import 'package:glean/features/settings/settings_screen.dart';
@@ -164,6 +165,69 @@ void main() {
       await t.runAsync(() => db.close());
     },
   );
+  testWidgets('a YouTube card previews its frame and autosaves edits', (
+    t,
+  ) async {
+    phone(t);
+    const link = 'https://youtu.be/FRxrnyYaNuc?t=62';
+    final original = cards.first.copyWith(
+      url: link,
+      title: '16 ants on a circle',
+    );
+    final repo = RoundupRepository(db);
+    await t.runAsync(() => repo.editCard(original));
+    await t.pumpWidget(host(RoundupCardEditor(card: original)));
+    await settle(t);
+
+    expect(find.text('Landscape · 16:9'), findsOneWidget);
+    expect(find.text('Start at 01:02'), findsOneWidget);
+    await t.tap(find.text('Portrait'));
+    await settle(t);
+    expect(find.text('Portrait · 9:16'), findsOneWidget);
+    final preview = find.descendant(
+      of: find.byType(VideoSettings),
+      matching: find.byType(AspectRatio),
+    );
+    expect(t.getSize(preview).aspectRatio, closeTo(9 / 16, 0.001));
+    await t.tap(find.text('Start at 01:02'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '1:70');
+    await t.tap(find.text('Apply'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Use a time'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), '1:30');
+    await t.tap(find.text('Apply'));
+    await settle(t);
+    expect(find.text('Start at 01:30'), findsOneWidget);
+
+    var saved = await t.runAsync(() => repo.cards(issue.id));
+    expect(saved!.first.videoPortrait, true);
+    expect(saved.first.url, 'https://youtu.be/FRxrnyYaNuc?t=90s');
+    await capture(t, 'youtube-card');
+    await t.tap(find.text('Auto'));
+    await settle(t);
+    expect(find.text('Landscape · 16:9'), findsOneWidget);
+    await t.enterText(
+      find.byType(TextField).at(1),
+      'https://youtube.com/shorts/FRxrnyYaNuc',
+    );
+    await settle(t);
+    expect(find.text('Portrait · 9:16'), findsOneWidget);
+    saved = await t.runAsync(() => repo.cards(issue.id));
+    expect(saved!.first.videoPortrait, isNull);
+    await t.tap(find.text('Landscape'));
+    await settle(t);
+    expect(find.text('Landscape · 16:9'), findsOneWidget);
+    await t.enterText(
+      find.byType(TextField).at(1),
+      'https://youtube.com/shorts/jDa0PE8k-5o',
+    );
+    await settle(t);
+    expect(find.text('Portrait · 9:16'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(() => db.close());
+  });
   testWidgets(
     'card edits autosave and personal notes require an explicit copy action',
     (t) async {

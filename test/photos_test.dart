@@ -257,6 +257,9 @@ void main() {
     final issue = await RoundupRepository(old).ensureWeek();
     await old.customStatement('ALTER TABLE roundup_cards DROP COLUMN photo_id');
     await old.customStatement('DROP TABLE roundup_photos');
+    await old.customStatement(
+      'ALTER TABLE roundup_cards DROP COLUMN video_portrait',
+    );
     await old.customStatement('PRAGMA user_version = 2');
     await old.close();
     final upgraded = AppDatabase.forTesting(NativeDatabase(file));

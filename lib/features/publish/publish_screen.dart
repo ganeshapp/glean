@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -9,6 +10,7 @@ import '../../core/utils/content_utils.dart';
 import '../../core/utils/markdown_generator.dart';
 import '../../core/utils/week_utils.dart';
 import '../../core/utils/photo_paths.dart';
+import '../../core/utils/youtube_video.dart';
 import '../photos/photo_import_service.dart';
 import '../photos/roundup_photo_view.dart';
 import '../../data/api/github_service.dart';
@@ -17,6 +19,7 @@ import '../bookmarks/bookmark_provider.dart';
 import '../bookmarks/bookmarks_screen.dart';
 import 'publish_provider.dart';
 import 'roundup_provider.dart';
+import 'video_settings.dart';
 
 class PublishScreen extends ConsumerStatefulWidget {
   final String? issueId;
@@ -864,6 +867,17 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
       excerpt = TextEditingController(text: widget.card.excerpt),
       author = TextEditingController(text: widget.card.author),
       blurb = TextEditingController(text: widget.card.blurb);
+  late bool? portrait = widget.card.videoPortrait;
+  // Keep the URL in a stable position while editing. Existing videos open
+  // directly on their link and frame controls.
+  late final bool startsWithVideo =
+      widget.card.type == 'video' ||
+      YouTubeVideo.parse(widget.card.url) != null;
+  YouTubeVideo? get video =>
+      widget.card.type == 'photo'
+          ? null
+          : YouTubeVideo.parse(url.text, portrait: portrait);
+
   String? savedThought, error;
   bool saving = false, dirty = false;
   int generation = 0;
@@ -888,9 +902,16 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
   }
 
   void saveChange({bool retry = false}) {
+    if (queued.url != url.text) {
+      final next = YouTubeVideo.parse(url.text);
+      if (next == null || next.id != YouTubeVideo.parse(queued.url)?.id) {
+        portrait = null;
+      }
+    }
     final snapshot = widget.card.copyWith(
       title: title.text,
       url: url.text,
+      videoPortrait: Value(portrait),
       excerpt: excerpt.text,
       author: author.text,
       blurb: blurb.text,
@@ -935,6 +956,27 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
     }
     super.dispose();
   }
+
+  List<Widget> sourceFields() => [
+    EditorTextField(
+      controller: url,
+      keyboardType: TextInputType.url,
+      textCapitalization: TextCapitalization.none,
+      decoration: const InputDecoration(labelText: 'Source URL'),
+    ),
+    if (video case final selected?) ...[
+      const SizedBox(height: 12),
+      VideoSettings(
+        video: selected,
+        portrait: portrait,
+        onShape: (next) {
+          portrait = next;
+          saveChange();
+        },
+        onStart: (seconds) => url.text = selected.withStart(seconds),
+      ),
+    ],
+  ];
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -991,10 +1033,16 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
               labelText:
                   widget.card.type == 'photo'
                       ? 'Caption (optional)'
+                      : video != null
+                      ? 'Title'
                       : 'Title (optional for quotes)',
             ),
           ),
           const SizedBox(height: 16),
+          if (startsWithVideo && widget.card.type != 'photo') ...[
+            ...sourceFields(),
+            const SizedBox(height: 16),
+          ],
           EditorTextField(
             controller: blurb,
             minLines: 4,
@@ -1003,6 +1051,8 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
               labelText:
                   widget.card.type == 'photo'
                       ? 'About this photo (optional)'
+                      : video != null
+                      ? 'Caption or public thought (optional)'
                       : 'Your public thought',
               hintText: 'What makes this worth sharing?',
             ),
@@ -1031,12 +1081,7 @@ class _RoundupCardEditorState extends ConsumerState<RoundupCardEditor> {
               ),
             ),
             const SizedBox(height: 16),
-            EditorTextField(
-              controller: url,
-              keyboardType: TextInputType.url,
-              textCapitalization: TextCapitalization.none,
-              decoration: const InputDecoration(labelText: 'Source URL'),
-            ),
+            if (!startsWithVideo) ...sourceFields(),
             const SizedBox(height: 24),
           ],
         ],

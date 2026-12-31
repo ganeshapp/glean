@@ -155,6 +155,10 @@ class RoundupRepository {
             RoundupCardsCompanion(
               title: edited(previous.title, card.title),
               url: edited(previous.url, card.url),
+              videoPortrait:
+                  previous.videoPortrait == card.videoPortrait
+                      ? const Value.absent()
+                      : Value(card.videoPortrait),
               excerpt: edited(previous.excerpt, card.excerpt),
               author: edited(previous.author, card.author),
               blurb: edited(previous.blurb, card.blurb),

@@ -56,6 +56,8 @@ class RoundupCards extends Table {
   TextColumn get excerpt => text().withDefault(const Constant(''))();
   TextColumn get author => text().withDefault(const Constant(''))();
   TextColumn get blurb => text().withDefault(const Constant(''))();
+  // Null follows the URL. Only an explicit orientation choice is stored.
+  BoolColumn get videoPortrait => boolean().nullable()();
   TextColumn get photoId => text().nullable().references(RoundupPhotos, #id)();
 }
 
@@ -98,7 +100,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -122,6 +124,10 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'UPDATE bookmarks_table SET archived = 1 WHERE is_published = 1',
         );
+      }
+      // Upgrading from v1 already creates the current cards table above.
+      if (from >= 2 && from < 5) {
+        await m.addColumn(roundupCards, roundupCards.videoPortrait);
       }
     },
     beforeOpen: (_) async {

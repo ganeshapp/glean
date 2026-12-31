@@ -23,7 +23,9 @@ Published article headings include a small linked Hacker News icon beside the ar
 
 Publishing uploads each photo to `assets/<content-hash>.jpg` inside your selected publishing folder before writing the Markdown. For `_roundup`, that means `_roundup/assets/` in GitHub and `/roundup/assets/` on the website. Retries reuse identical uploads and never overwrite a different image. Removing a photo from an issue removes its reference; already-published image files remain in GitHub so older revisions keep working.
 
-YouTube watch, short, live, and share URLs produce responsive, privacy-enhanced HTML iframes with a clickable title as a fallback. The phone preview opens YouTube externally; the published page embeds the player. Playback remains subject to the video's embedding restrictions. URLs in notes and excerpts also become clickable links.
+YouTube links use a responsive, privacy-enhanced player on the website. Tap a video card in **This week** to preview the frame. **Auto** uses portrait (9:16) for `/shorts/` and landscape (16:9) for other links. Select **Portrait** for a vertical video shared as a `youtu.be` or watch link. **Start at** accepts minutes and seconds or total seconds. Changing it edits the public link on that card and leaves the saved bookmark alone. Add an optional caption in the public thought field.
+
+The reader preview shows the chosen shape and opens YouTube externally. The published title links to YouTube in case embedding is disabled. URLs in notes and excerpts also become clickable links.
 
 ## GitHub and gapp.in
 
@@ -57,7 +59,7 @@ Comment long-press actions also include **Copy text** and **Select text…** for
 
 ## Backup and migration
 
-Settings can export or restore a JSON backup of saved items, private notes, ordered drafts, publication history, photos, and completed comment exports. Backups have a 200 MB limit. Restore replaces the local library after confirmation; GitHub credentials stay on the device. Database version 4 preserves existing bookmarks, notes, drafts, and published flags with photo storage and moves previously published saves out of the Saved inbox. Both old version 1 backups and photo-inclusive version 2 backups can be restored. Previously generated Markdown files are left in their existing location and are not imported as editable issues.
+Settings can export or restore a JSON backup of saved items, private notes, ordered drafts, publication history, photos, and completed comment exports. Backups have a 200 MB limit. Restore replaces the local library after confirmation; GitHub credentials stay on the device. Database version 5 keeps existing cards in Auto mode and remembers manual video orientation choices in drafts and backups. Both old version 1 backups and photo-inclusive version 2 backups can be restored. Previously generated Markdown files are left in their existing location and are not imported as editable issues.
 
 ## Development
 

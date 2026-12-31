@@ -60,6 +60,11 @@ class MarkdownGenerator {
     }
     // Preserve the caller's editorial order, including mixed sources.
     for (final card in cards) {
+      final video =
+          card.type == 'photo'
+              ? null
+              : YouTubeVideo.parse(card.url, portrait: card.videoPortrait);
+      final url = video?.source.toString() ?? card.url;
       final quote = card.type == 'hnComment' || card.type == 'tweet';
       if (card.type == 'photo') {
         final id = card.photoId;
@@ -82,7 +87,7 @@ class MarkdownGenerator {
             .map((line) => '> ${paragraph(line)}');
         out.add(
           '${card.excerpt.isEmpty ? '' : '${lines.join('\n')}\n>\n'}'
-          '> — ${_link(card.author.isNotEmpty ? card.author : 'Source', card.url)}',
+          '> — ${_link(card.author.isNotEmpty ? card.author : 'Source', url)}',
         );
       } else {
         final discussion =
@@ -90,7 +95,7 @@ class MarkdownGenerator {
                 ? _discussionLink(card.discussionUrl, forPreview: forPreview)
                 : '';
         out.add(
-          '### ${_link(card.title.isNotEmpty ? card.title : 'Saved link', card.url)}$discussion',
+          '### ${_link(card.title.isNotEmpty ? card.title : 'Saved link', url)}$discussion',
         );
         if (card.excerpt.isNotEmpty) {
           out.add(
@@ -101,9 +106,13 @@ class MarkdownGenerator {
           );
         }
       }
-      final video = card.type == 'photo' ? null : YouTubeVideo.parse(card.url);
       if (video != null) {
-        out.add(forPreview ? _link('Play on YouTube', card.url) : video.iframe);
+        final start = video.start > 0 ? ' at ${video.startLabel}' : '';
+        out.add(
+          forPreview
+              ? _link('Play on YouTube$start · ${video.frameLabel}', url)
+              : video.iframe,
+        );
       }
       if (card.blurb.trim().isNotEmpty) out.add(paragraph(card.blurb.trim()));
       out.add('<!-- roundup-item:${card.id} -->');

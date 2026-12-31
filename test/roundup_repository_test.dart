@@ -388,6 +388,9 @@ void main() {
         published,
         false,
       ); // v1.2.0 left published saves here.
+      await db.customStatement(
+        'ALTER TABLE roundup_cards DROP COLUMN video_portrait',
+      );
       await db.customStatement('PRAGMA user_version = 3');
       await db.close();
       db = AppDatabase.forTesting(
