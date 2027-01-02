@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:html/parser.dart' as html_parser;
 
 import '../../core/constants/hn_constants.dart';
+import '../models/hn_activity.dart';
+import 'hn_activity_parser.dart';
 
 class HnWebService {
   final Dio _dio;
@@ -63,7 +66,7 @@ class HnWebService {
         await _storage.write(key: 'hn_cookie', value: userCookieValue);
         await _storage.write(key: 'hn_username', value: username);
         // Also add to cookie jar for subsequent requests from this client
-        _cookieJar.saveFromResponse(Uri.parse(HnConstants.webBaseUrl), [
+        await _cookieJar.saveFromResponse(Uri.parse(HnConstants.webBaseUrl), [
           Cookie('user', userCookieValue)..domain = 'news.ycombinator.com',
         ]);
         return true;
@@ -78,7 +81,7 @@ class HnWebService {
   Future<void> logout() async {
     await _storage.delete(key: 'hn_cookie');
     await _storage.delete(key: 'hn_username');
-    _cookieJar.deleteAll();
+    await _cookieJar.deleteAll();
   }
 
   Future<String?> getLoggedInUsername() async {
@@ -96,10 +99,35 @@ class HnWebService {
     if (cookies.any((c) => c.name == 'user')) return;
     final saved = await _storage.read(key: 'hn_cookie');
     if (saved != null && saved.isNotEmpty) {
-      _cookieJar.saveFromResponse(uri, [
+      await _cookieJar.saveFromResponse(uri, [
         Cookie('user', saved)..domain = 'news.ycombinator.com',
       ]);
     }
+  }
+
+  Future<HnActivityPage> activity(
+    String username,
+    ActivitySection section, {
+    ActivityCursor? cursor,
+  }) async {
+    await _restoreCookieIfNeeded();
+    final response = await _dio.get<String>(
+      '/${section.path}',
+      queryParameters: {
+        'id': username,
+        if (cursor != null) 'next': cursor.next,
+        if (cursor?.n != null) 'n': cursor!.n,
+      },
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: false,
+      ),
+    );
+    return compute(parseActivityPage, (
+      source: response.data ?? '',
+      username: username,
+      section: section,
+    ));
   }
 
   Future<String?> _fetchAuthToken(int itemId) async {

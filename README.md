@@ -15,6 +15,14 @@ After a successful upload, the included saves automatically move to **Archived**
 
 Drafts persist on the phone. Issue history keeps older drafts and published issues available. Publishing again updates the same issue file rather than appending duplicate content. Glean checks the remote file SHA and stops if somebody changed the file independently. An upload confirmation and a live-page check distinguish a GitHub commit from a completed Pages deployment.
 
+## My Hacker News activity
+
+Open the menu in **Read** to see your username and karma. Tap your username or **My activity** to find your latest comments. You can also go there from the **Reply sent** message or your HN account in Settings.
+
+Each comment shows its story, age, direct replies and points when HN provides them. Tap a comment to read that branch immediately, then tap **Full discussion** for the rest of the thread. **Submissions** lists stories you posted. Pull down to refresh or use the button at the end of either list for older entries.
+
+Glean uses your existing HN session to read your own comment scores. Points are the score HN displays, not a breakdown of votes. If the session expires, you can still see public activity and sign in again for points. Activity stays in memory and is excluded from your library, backups and roundups unless you explicitly save a comment.
+
 ## Photos, video, and links
 
 Gallery photos are copied into the local draft, so moving or deleting the original does not break the issue. Glean rotates them upright, resizes the longest edge to at most 2400 pixels, converts to JPEG, and removes source metadata (including EXIF/GPS). Animated images use their first frame. The preview shows local photos before you connect GitHub. Photos are included in library backups.
@@ -55,7 +63,7 @@ Open **Comment exports** in the sidebar to inspect, share, retry, or delete an e
 
 HN's API does **not** expose comment vote counts. Exports use HN's ranked display order, not an invented vote threshold. Limited or interrupted samples are labeled explicitly. See the [official HN API](https://github.com/HackerNews/API).
 
-Comment long-press actions also include **Copy text** and **Select text…** for copying just a few lines.
+Tap a comment to collapse its thread. Links have extra touch space on each line, so tapping just beside a link opens it and keeps the thread expanded. Long-press actions include **Copy text** and **Select text…** for copying just a few lines.
 
 ## Backup and migration
 

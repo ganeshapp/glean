@@ -58,9 +58,11 @@ class CommentsState {
 class CommentsNotifier extends StateNotifier<CommentsState> {
   final HnApiService _api;
   final int storyId;
+  final HnComment? focus;
   bool _disposed = false;
 
-  CommentsNotifier(this._api, this.storyId) : super(const CommentsState());
+  CommentsNotifier(this._api, this.storyId, this.focus)
+    : super(const CommentsState());
 
   @override
   void dispose() {
@@ -69,9 +71,28 @@ class CommentsNotifier extends StateNotifier<CommentsState> {
   }
 
   Future<void> load() async {
-    _disposed = false;
+    if (_disposed) return;
     state = const CommentsState(isLoading: true);
     try {
+      // Render the selected comment immediately, then fetch just its subtree.
+      final selected = focus;
+      if (selected != null) {
+        state = CommentsState(
+          commentTree: [CommentNode(comment: selected)],
+          isLoading: true,
+        );
+        final latest = await _api.getComment(selected.id);
+        if (_disposed) return;
+        final root =
+            latest != null && !latest.dead && !latest.deleted
+                ? latest
+                : selected;
+        final nodes = [CommentNode(comment: root)];
+        state = CommentsState(commentTree: nodes, isLoading: true);
+        await _loadNextLevel(nodes);
+        if (!_disposed) state = state.copyWith(isLoading: false);
+        return;
+      }
       final story = await _api.getStory(storyId);
       if (_disposed) return;
       if (story == null) {
@@ -184,11 +205,11 @@ class CommentsNotifier extends StateNotifier<CommentsState> {
   }
 }
 
-final commentsNotifierProvider =
-    StateNotifierProvider.family<CommentsNotifier, CommentsState, int>((
-      ref,
-      storyId,
-    ) {
-      final api = ref.watch(hnApiServiceProvider);
-      return CommentsNotifier(api, storyId);
-    });
+final commentsNotifierProvider = StateNotifierProvider.autoDispose
+    .family<CommentsNotifier, CommentsState, ({int storyId, HnComment? focus})>(
+      (ref, thread) => CommentsNotifier(
+        ref.watch(hnApiServiceProvider),
+        thread.storyId,
+        thread.focus,
+      ),
+    );

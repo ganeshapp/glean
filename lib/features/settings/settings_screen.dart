@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../data/api/github_service.dart';
 import '../auth/auth_provider.dart';
 import '../auth/login_dialog.dart';
@@ -344,6 +345,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: Text(
               hn.isLoggedIn ? 'HN · ${hn.username}' : 'Hacker News account',
             ),
+            subtitle: hn.isLoggedIn ? const Text('My activity') : null,
+            onTap: hn.isLoggedIn ? () => context.push('/activity') : null,
             trailing: TextButton(
               onPressed: () async {
                 if (hn.isLoggedIn) {

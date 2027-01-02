@@ -1,4 +1,6 @@
 import 'package:go_router/go_router.dart';
+import '../../data/models/hn_activity.dart';
+import '../../features/activity/activity_screen.dart';
 import '../../features/app_shell.dart';
 import '../../features/bookmarks/bookmark_detail_screen.dart';
 import '../../features/exports/exports_screen.dart';
@@ -53,11 +55,15 @@ class AppRouter {
             (_, state) => PublishScreen(issueId: state.pathParameters['id']!),
       ),
       GoRoute(path: '/exports', builder: (_, _) => const ExportsScreen()),
+      GoRoute(path: '/activity', builder: (_, _) => const ActivityScreen()),
       GoRoute(
         path: '/comments/:id',
         builder: (context, state) {
           final id = int.parse(state.pathParameters['id']!);
-          return CommentsScreen(storyId: id);
+          return CommentsScreen(
+            storyId: id,
+            focus: state.extra as HnActivityItem?,
+          );
         },
       ),
       GoRoute(

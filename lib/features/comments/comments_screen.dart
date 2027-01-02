@@ -4,12 +4,14 @@ import '../../core/utils/content_utils.dart';
 import '../capture/save_actions.dart';
 import '../exports/exports_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/hn_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/bookmark.dart';
+import '../../data/models/hn_activity.dart';
 import '../auth/auth_provider.dart';
 import '../auth/login_dialog.dart';
 import '../bookmarks/bookmark_provider.dart';
@@ -20,9 +22,10 @@ import 'widgets/comment_tile.dart';
 import 'widgets/op_header.dart';
 
 class CommentsScreen extends ConsumerStatefulWidget {
-  const CommentsScreen({super.key, required this.storyId});
+  const CommentsScreen({super.key, required this.storyId, this.focus});
 
   final int storyId;
+  final HnActivityItem? focus;
 
   @override
   ConsumerState<CommentsScreen> createState() => _CommentsScreenState();
@@ -30,12 +33,16 @@ class CommentsScreen extends ConsumerStatefulWidget {
 
 class _CommentsScreenState extends ConsumerState<CommentsScreen> {
   bool _showTypography = false;
+  late final _provider = commentsNotifierProvider((
+    storyId: widget.storyId,
+    focus: widget.focus?.comment,
+  ));
 
   @override
   void initState() {
     super.initState();
     Future.microtask(() {
-      ref.read(commentsNotifierProvider(widget.storyId).notifier).load();
+      if (mounted) ref.read(_provider.notifier).load();
     });
   }
 
@@ -135,7 +142,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
   }
 
   Future<void> _showReplyDialog(int parentId) async {
-    final controller = TextEditingController();
+    var draft = '';
     final result = await showDialog<String>(
       context: context,
       builder:
@@ -143,7 +150,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
             title: const Text('Reply'),
             content: TextField(
               textCapitalization: TextCapitalization.sentences,
-              controller: controller,
+              onChanged: (value) => draft = value,
               maxLines: 5,
               decoration: const InputDecoration(
                 hintText: 'Write your reply...',
@@ -155,30 +162,38 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                 child: const Text('CANCEL'),
               ),
               TextButton(
-                onPressed: () => Navigator.pop(ctx, controller.text),
+                onPressed: () => Navigator.pop(ctx, draft),
                 child: const Text('SEND'),
               ),
             ],
           ),
     );
-    controller.dispose();
-
-    if (result != null && result.trim().isNotEmpty) {
+    if (mounted && result != null && result.trim().isNotEmpty) {
       final repo = ref.read(authRepositoryProvider);
       final ok = await repo.reply(parentId, result.trim());
       if (mounted) {
+        final router = GoRouter.maybeOf(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ok ? 'Reply sent' : 'Failed to send reply')),
+          SnackBar(
+            content: Text(ok ? 'Reply sent' : 'Failed to send reply'),
+            action:
+                ok && router != null
+                    ? SnackBarAction(
+                      label: 'My activity',
+                      onPressed: () => router.push('/activity'),
+                    )
+                    : null,
+          ),
         );
         if (ok) {
-          ref.read(commentsNotifierProvider(widget.storyId).notifier).load();
+          ref.read(_provider.notifier).load();
         }
       }
     }
   }
 
   Future<void> _toggleArticleBookmark() async {
-    final story = ref.read(commentsNotifierProvider(widget.storyId)).story;
+    final story = ref.read(_provider).story;
     if (story != null) await SaveActions.story(context, ref, story);
   }
 
@@ -210,11 +225,10 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
           context,
           ref,
           widget.storyId,
-          ref.read(commentsNotifierProvider(widget.storyId)).story?.title ??
-              'HN discussion',
+          ref.read(_provider).story?.title ?? 'HN discussion',
         );
       case 'refresh':
-        ref.read(commentsNotifierProvider(widget.storyId).notifier).load();
+        ref.read(_provider.notifier).load();
       case 'upvote':
         _requireAuth(() async {
           final repo = ref.read(authRepositoryProvider);
@@ -237,7 +251,8 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(commentsNotifierProvider(widget.storyId));
+    final state = ref.watch(_provider);
+    final focus = widget.focus;
     final isBookmarked = ref.watch(isItemBookmarkedProvider(widget.storyId));
 
     return Scaffold(
@@ -245,41 +260,82 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverAppBar(
-            title: const Text('Comments'),
+            title: Text(focus == null ? 'Comments' : 'Comment thread'),
             floating: true,
             snap: true,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.open_in_browser),
-                onPressed: () => _openUrl(HnConstants.itemUrl(widget.storyId)),
-              ),
-              IconButton(
-                tooltip: isBookmarked ? 'Remove saved article' : 'Save article',
-                icon: Icon(
-                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                ),
-                onPressed: _toggleArticleBookmark,
-              ),
-              PopupMenuButton<String>(
-                onSelected: _handleOverflowAction,
-                itemBuilder:
-                    (context) => const [
-                      PopupMenuItem(
-                        value: 'export',
-                        child: Text('Export discussion for AI'),
+            actions:
+                focus != null
+                    ? [
+                      IconButton(
+                        tooltip: 'Open comment on Hacker News',
+                        icon: const Icon(Icons.open_in_browser),
+                        onPressed:
+                            () => _openUrl(HnConstants.itemUrl(focus.id)),
                       ),
-                      PopupMenuItem(value: 'refresh', child: Text('Refresh')),
-                      PopupMenuItem(value: 'upvote', child: Text('Upvote')),
-                      PopupMenuItem(value: 'reply', child: Text('Reply')),
-                      PopupMenuItem(value: 'share', child: Text('Share link')),
-                      PopupMenuItem(
-                        value: 'typography',
-                        child: Text('Typography'),
+                    ]
+                    : [
+                      IconButton(
+                        icon: const Icon(Icons.open_in_browser),
+                        onPressed:
+                            () => _openUrl(HnConstants.itemUrl(widget.storyId)),
+                      ),
+                      IconButton(
+                        tooltip:
+                            isBookmarked
+                                ? 'Remove saved article'
+                                : 'Save article',
+                        icon: Icon(
+                          isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                        ),
+                        onPressed: _toggleArticleBookmark,
+                      ),
+                      PopupMenuButton<String>(
+                        onSelected: _handleOverflowAction,
+                        itemBuilder:
+                            (context) => const [
+                              PopupMenuItem(
+                                value: 'export',
+                                child: Text('Export discussion for AI'),
+                              ),
+                              PopupMenuItem(
+                                value: 'refresh',
+                                child: Text('Refresh'),
+                              ),
+                              PopupMenuItem(
+                                value: 'upvote',
+                                child: Text('Upvote'),
+                              ),
+                              PopupMenuItem(
+                                value: 'reply',
+                                child: Text('Reply'),
+                              ),
+                              PopupMenuItem(
+                                value: 'share',
+                                child: Text('Share link'),
+                              ),
+                              PopupMenuItem(
+                                value: 'typography',
+                                child: Text('Typography'),
+                              ),
+                            ],
                       ),
                     ],
-              ),
-            ],
           ),
+          if (focus != null)
+            SliverToBoxAdapter(
+              child: ListTile(
+                title: Text(
+                  focus.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                subtitle: const Text(
+                  'Full discussion',
+                  style: TextStyle(color: AppColors.primary),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/comments/${widget.storyId}'),
+              ),
+            ),
           if (_showTypography)
             SliverToBoxAdapter(
               child: TypographyBar(
@@ -319,13 +375,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
               ),
               const SizedBox(height: 8),
               TextButton(
-                onPressed:
-                    () =>
-                        ref
-                            .read(
-                              commentsNotifierProvider(widget.storyId).notifier,
-                            )
-                            .load(),
+                onPressed: () => ref.read(_provider.notifier).load(),
                 child: const Text('Retry'),
               ),
             ],
@@ -335,12 +385,12 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     }
 
     final flatList = _flattenTree(state.commentTree);
+    final bookmarkedIds = ref.watch(bookmarkedItemIdsProvider);
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
-          if (index == 0) {
-            if (state.story == null) return const SizedBox.shrink();
+          if (index == 0 && state.story != null) {
             return OpHeader(story: state.story!);
           }
           if (state.isLoading && flatList.isEmpty) {
@@ -351,18 +401,21 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
               ),
             );
           }
-          final nodeIndex = index - 1;
-          if (nodeIndex >= flatList.length) return const SizedBox.shrink();
+          final nodeIndex = index - (state.story == null ? 0 : 1);
+          if (nodeIndex >= flatList.length) {
+            return const LinearProgressIndicator();
+          }
           final node = flatList[nodeIndex];
-          final bookmarkedIds = ref.watch(bookmarkedItemIdsProvider);
           final isCommentBookmarked = bookmarkedIds.contains(node.comment.id);
           return CommentTile(
             node: node,
+            points:
+                widget.focus?.id == node.comment.id
+                    ? widget.focus?.points
+                    : null,
             isBookmarked: isCommentBookmarked,
             onToggleCollapse: () {
-              ref
-                  .read(commentsNotifierProvider(widget.storyId).notifier)
-                  .toggleCollapse(node.comment.id);
+              ref.read(_provider.notifier).toggleCollapse(node.comment.id);
             },
             onLongPress: () {
               showModalBottomSheet(
@@ -384,7 +437,8 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
         },
         childCount:
             (state.story != null ? 1 : 0) +
-            (state.isLoading && flatList.isEmpty ? 1 : flatList.length),
+            flatList.length +
+            (state.isLoading ? 1 : 0),
       ),
     );
   }

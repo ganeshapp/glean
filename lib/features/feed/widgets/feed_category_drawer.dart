@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../activity/activity_screen.dart';
 import '../../auth/auth_provider.dart';
 import '../../auth/login_dialog.dart';
 import '../feed_screen.dart';
@@ -30,6 +31,12 @@ class FeedCategoryDrawer extends ConsumerWidget {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
+                _buildNavTile(
+                  context,
+                  icon: Icons.history,
+                  label: 'My activity',
+                  onTap: () => _openActivity(context),
+                ),
                 for (final category in FeedCategory.values)
                   _buildCategoryTile(context, category),
                 const Divider(),
@@ -87,11 +94,20 @@ class FeedCategoryDrawer extends ConsumerWidget {
     );
   }
 
+  void _openActivity(BuildContext context) {
+    Navigator.pop(context);
+    context.push('/activity');
+  }
+
   Widget _buildHeader(
     BuildContext context,
     WidgetRef ref,
     AuthState authState,
   ) {
+    final karma =
+        authState.isLoggedIn
+            ? ref.watch(karmaProvider(authState.username!)).valueOrNull
+            : null;
     return DrawerHeader(
       decoration: const BoxDecoration(color: AppColors.primary),
       child: Column(
@@ -105,20 +121,32 @@ class FeedCategoryDrawer extends ConsumerWidget {
           if (authState.isLoggedIn)
             Row(
               children: [
-                Text(
-                  authState.username!,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                Expanded(
+                  child: InkWell(
+                    onTap: () => _openActivity(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        [
+                          authState.username!,
+                          if (karma != null) '$karma karma',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
+                IconButton(
+                  tooltip: 'Sign out',
+                  onPressed: () {
                     ref.read(authNotifierProvider.notifier).logout();
                   },
-                  child: const Icon(
-                    Icons.logout,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+                  icon: const Icon(Icons.logout, color: Colors.black, size: 20),
                 ),
               ],
             )
@@ -211,7 +239,7 @@ class FeedCategoryDrawer extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Version 1.2.2',
+                  'Version 1.4.0',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,

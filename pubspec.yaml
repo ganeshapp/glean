@@ -1,7 +1,7 @@
 name: glean
 description: "Glean - HN Client + Weekly Curation Publisher"
 publish_to: 'none'
-version: 1.3.0+13
+version: 1.4.0+14
 
 environment:
   sdk: ^3.7.2

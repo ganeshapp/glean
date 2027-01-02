@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -13,19 +16,37 @@ class CommentTile extends StatefulWidget {
     required this.onToggleCollapse,
     required this.onLongPress,
     this.isBookmarked = false,
+    this.points,
   });
 
   final CommentNode node;
   final VoidCallback onToggleCollapse;
   final VoidCallback onLongPress;
   final bool isBookmarked;
+  final int? points;
 
   @override
   State<CommentTile> createState() => _CommentTileState();
 }
 
 class _CommentTileState extends State<CommentTile> {
+  final _bodyKey = GlobalKey();
   final List<TapGestureRecognizer> _recognizers = [];
+  late List<TextSpan> _spans;
+
+  @override
+  void initState() {
+    super.initState();
+    _spans = _buildSpans(widget.node.comment.text ?? '');
+  }
+
+  @override
+  void didUpdateWidget(CommentTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.node.comment.text != widget.node.comment.text) {
+      _spans = _buildSpans(widget.node.comment.text ?? '');
+    }
+  }
 
   @override
   void dispose() {
@@ -40,14 +61,66 @@ class _CommentTileState extends State<CommentTile> {
         AppColors.commentDepthColors.length];
   }
 
+  void _onTapUp(TapUpDetails tap) {
+    // Exact taps (and accessibility actions) go to the inline recognizer.
+    // For a finger tap that reached the tile, check the nearest link before
+    // collapsing. Use each rendered line separately, including after reflow.
+    if (tap.kind == PointerDeviceKind.touch && _recognizers.isNotEmpty) {
+      final body = _bodyKey.currentContext?.findRenderObject();
+      if (body is RenderParagraph) {
+        final link = _nearbyLink(body, body.globalToLocal(tap.globalPosition));
+        if (link != null) {
+          link();
+          return;
+        }
+      }
+    }
+    widget.onToggleCollapse();
+  }
+
+  VoidCallback? _nearbyLink(RenderParagraph body, Offset point) {
+    var offset = 0;
+    var nearest = double.infinity;
+    VoidCallback? action;
+    for (final span in _spans) {
+      final start = offset;
+      offset += span.text!.length;
+      final recognizer = span.recognizer;
+      if (recognizer is! TapGestureRecognizer) continue;
+      final range = TextSelection(baseOffset: start, extentOffset: offset);
+      for (final box in body.getBoxesForSelection(range)) {
+        final rect = box.toRect();
+        if (rect.isEmpty) continue;
+        final dx = math.max(
+          0.0,
+          (point.dx - rect.center.dx).abs() - rect.width / 2,
+        );
+        final dy = math.max(
+          0.0,
+          (point.dy - rect.center.dy).abs() - rect.height / 2,
+        );
+        // Give even a short reference like [1] a comfortable width. Limit
+        // vertical padding so the next line of prose remains tappable.
+        if (dx > math.max(12.0, (kMinInteractiveDimension - rect.width) / 2) ||
+            dy > 9) {
+          continue;
+        }
+        final distance = dx * dx + dy * dy;
+        if (distance < nearest) {
+          nearest = distance;
+          action = recognizer.onTap;
+        }
+      }
+    }
+    return action;
+  }
+
   @override
   Widget build(BuildContext context) {
     final node = widget.node;
     final comment = node.comment;
-    final spans = _buildSpans(comment.text ?? '');
-
     return GestureDetector(
-      onTap: widget.onToggleCollapse,
+      onTapUp: _onTapUp,
       onLongPress: widget.onLongPress,
       child: Container(
         decoration: BoxDecoration(
@@ -62,12 +135,14 @@ class _CommentTileState extends State<CommentTile> {
                     : BorderSide.none,
           ),
         ),
-        margin: EdgeInsets.only(left: node.depth * 12.0),
+        margin: EdgeInsets.only(left: node.depth.clamp(0, 8) * 12.0),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   comment.by,
@@ -77,7 +152,14 @@ class _CommentTileState extends State<CommentTile> {
                     color: _depthColor(node.depth > 0 ? node.depth - 1 : 0),
                   ),
                 ),
-                const SizedBox(width: 8),
+                if (widget.points != null)
+                  Text(
+                    '${widget.points} ${widget.points == 1 ? "point" : "points"}',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 13,
+                    ),
+                  ),
                 Text(
                   AppDateUtils.timeAgo(comment.dateTime),
                   style: const TextStyle(
@@ -86,7 +168,6 @@ class _CommentTileState extends State<CommentTile> {
                   ),
                 ),
                 if (widget.isBookmarked) ...[
-                  const SizedBox(width: 6),
                   Icon(
                     Icons.bookmark,
                     size: 14,
@@ -94,7 +175,6 @@ class _CommentTileState extends State<CommentTile> {
                   ),
                 ],
                 if (node.isCollapsed) ...[
-                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -118,7 +198,8 @@ class _CommentTileState extends State<CommentTile> {
             if (!node.isCollapsed) ...[
               const SizedBox(height: 4),
               Text.rich(
-                TextSpan(children: spans),
+                TextSpan(children: _spans),
+                key: _recognizers.isEmpty ? null : _bodyKey,
                 style: const TextStyle(
                   fontSize: 14,
                   color: AppColors.textPrimary,
@@ -138,13 +219,13 @@ class _CommentTileState extends State<CommentTile> {
     dotAll: true,
   );
 
-  List<InlineSpan> _buildSpans(String html) {
+  List<TextSpan> _buildSpans(String html) {
     for (final r in _recognizers) {
       r.dispose();
     }
     _recognizers.clear();
 
-    final spans = <InlineSpan>[];
+    final spans = <TextSpan>[];
     int last = 0;
     for (final match in _linkRegex.allMatches(html)) {
       if (match.start > last) {

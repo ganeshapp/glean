@@ -18,6 +18,13 @@ class HnApiService {
             ),
           );
 
+  Future<int?> getKarma(String username) async {
+    final response = await _dio.get<int?>(
+      '/user/${Uri.encodeComponent(username)}/karma.json',
+    );
+    return response.data;
+  }
+
   Future<List<int>> getStoryIds(String endpoint) async {
     final response = await _dio.get('/$endpoint.json');
     return (response.data as List<dynamic>).cast<int>();
